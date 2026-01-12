@@ -1,7 +1,7 @@
 import React from 'react'
-import dva from 'dva'
+import dva from './dva';
 import App from './App'
-import counter from './dva/module/counter';
+import counter from './dva-config/module/counter';
 
 //创建一个dva对象
  const app = dva();

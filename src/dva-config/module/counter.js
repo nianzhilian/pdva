@@ -27,6 +27,7 @@ export default {
     },
     subscriptions:{
         resizeIncress:function({dispatch}){
+            console.log(arguments)
             window.onresize = function(){
                 dispatch({type:'incress'})
             }

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { connect } from "dva";
+import {connect} from '../../dva'
 
 function Counter(props) {
   const [count, setcount] = useState(props.number)
