@@ -47,6 +47,11 @@ let mapDispatchToProps = (dispatch) => {
         type: "counter/asyncIncress",
       });
     },
+    onAsyncDincress:function(){
+       dispatch({
+        type: "counter/asyncDincress",
+      });
+    },
     onAdd:function(n){
       dispatch({
         type: "counter/add",
