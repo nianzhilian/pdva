@@ -1,5 +1,5 @@
 import React from 'react'
-import { BrowserRouter as Router, Route,NavLink } from 'react-router-dom'
+import { NavLink } from './dva/router'
 import configs from './routerConfig';
 
 function getPathFromName(configs,name,baseUrl){

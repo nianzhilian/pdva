@@ -7,6 +7,8 @@ import {
   legacy_createStore as createStore,
 } from "redux";
 import { Provider } from "react-redux";
+import { createHashHistory } from "history";
+import { connectRouter,routerMiddleware } from "connected-react-router";
 import createSagaMiddleware from "redux-saga";
 import * as sagaEffects from "./saga";
 const composeEnhancers = window.__REDUX_DEVTOOLS_EXTENSION_COMPOSE__ || compose;
@@ -25,7 +27,7 @@ const logger1 = (store) => (next) => (action) => {
   );
   console.log("");
 };
-function dva() {
+function dva(opts = {}) {
   var op = { 
     model,
     _models: [],
@@ -33,12 +35,27 @@ function dva() {
     _router: null,
     start,
     _store: {},
+    use
   };
+  let options = getOptions();
   function model(modelObj) {
     op._models.push(modelObj);
   }
   function router(routerFn) { 
     op._router = routerFn;
+  }
+  
+  function use(plug){
+    options = {...options,...plug}
+  }
+
+  function getOptions(){
+    var options = {
+      history:opts.history || createHashHistory(),
+      onEffect:opts.onEffect, //增加的配置项会混合到模型里面配置的副作用 会先运行老的副作用,
+      extranReducers:opts.extranReducers || {}, //增加额外的状态配置
+    };
+    return options;
   }
 
   function getReducer(model) {
@@ -83,6 +100,7 @@ function dva() {
    */
   function getMiddwares() {
     const sagaMid = createSagaMiddleware();
+    const routerMid = routerMiddleware(options.history);
     getMiddwares.runSaga = function () {
       const arr = [];
       for (const model of op._models) {
@@ -96,28 +114,35 @@ function dva() {
               name: `${model.namespace}/${ef}`,
               generatorFn: model.effects[ef],
               put,
+              model
             });
           }
         }
       }
       sagaMid.run(function* () {
         for (const item of arr) {
-          const fn = function* (action) {
+          let fn = function* (action) {
             yield item.generatorFn(action, { ...sagaEffects,put:item.put });
           };
+          if(options.onEffect){
+            let oldFn = fn;
+            fn = options.onEffect(oldFn,sagaEffects,item.model,item.name)
+          }
           yield sagaEffects.takeEvery(item.name, fn);
         }
       });
     };
-    return composeEnhancers(applyMiddleware(sagaMid, logger1));
+    return composeEnhancers(applyMiddleware(routerMid,sagaMid, logger1));
   }
 
   //获取额外的reducer
   function extarnReducer(){
     return {
+      router:connectRouter(options.history),
       ["@@dva"](state=0,action){
         return state;
-      }
+      },
+      ...options.extranReducers
     }
   }
 
@@ -138,14 +163,35 @@ function dva() {
     return store;
   }
 
+  //启动的时候就运行订阅
+  function runSubscriptions(store){
+    for (const model of op._models) {
+      let newDispatch = function(action){
+        store.dispatch(getNewAction(action,model))
+      }
+      if(model.subscriptions){
+        for (const sub in model.subscriptions) {
+            var fn = model.subscriptions[sub];
+            fn({
+              dispatch:newDispatch
+            })
+        }
+      }
+    }
+  }
+
+
   //启动开始渲染
   function start(root) {
     var store = getStore();
-    console.log(store);
+    runSubscriptions(store);
     render(root, store);
   }
   function render(root, store) {
-    var fn = op._router();
+    var fn = op._router({
+      history:options.history
+    });
+    console.log(fn)
     var html = <Provider store={store}>{fn}</Provider>;
     ReactDOM.render(html, document.querySelector(root));
   }
